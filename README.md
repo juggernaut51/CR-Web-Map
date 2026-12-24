@@ -59,7 +59,7 @@ repository), its purpose, and whether it's required:
 
 ## Railway notes
 
-The app deploys from the repository's `Dockerfile` (`node:20-alpine`, `npm ci`, then
+The app deploys from the repository's `Dockerfile` (`node:24-alpine`, `npm ci`, then
 `node server.js`), listening on the port Railway provides via `PORT`.
 
 Railway's Postgres plugin exposes its own connection variables (host, port, user,
