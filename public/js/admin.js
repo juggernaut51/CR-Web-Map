@@ -154,7 +154,11 @@
                     try {
                         saved = await CR.saveFeature(updatedFeature);
                     } catch (err) {
-                        restoreLayerGeometry(layer);
+                        // restoreLayerGeometry uses setLatLngs, which markers don't have —
+                        // snap the marker itself back to its last saved position.
+                        if (layer.setLatLng) {
+                            layer.setLatLng(L.GeoJSON.coordsToLatLng(layer.feature.geometry.coordinates));
+                        }
                         showError("Could not save " + (layer.feature.properties.type || "feature"), err);
                         return;
                     }

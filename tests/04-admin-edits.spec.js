@@ -5,7 +5,7 @@ const { resetTestDatabase } = require("./helpers/db");
 const { startServer } = require("./helpers/server");
 const { installAssetMocks } = require("./helpers/assets");
 const { loginAsAdmin, gotoAdmin, trackRequests, settle } = require("./helpers/actions");
-const { installMapCapture, pixelForLatLng, CAMPUS_CENTER, TOOLBAR } = require("./helpers/draw");
+const { installMapCapture, pixelForLatLng, latLngForFeatureId, CAMPUS_CENTER, TOOLBAR } = require("./helpers/draw");
 
 const PORT = 5304;
 const [CX, CY] = CAMPUS_CENTER;
@@ -210,6 +210,50 @@ test.describe.serial("admin edits", () => {
         const after = await (await context.request.get(`${server.baseURL}/api/features`)).json();
         const match = after.features.find((f) => f.properties._id === building.properties._id);
         expect(match.properties.name).toBe("Original Name");
+
+        await context.close();
+    });
+
+    test("with the session cookie cleared, saving a moved entrance shows an error and leaves the marker back at its original position", async ({ browser }) => {
+        const { context, page } = await newAdminPage(browser);
+
+        const start = [CX + 0.0005, CY - 0.0003];
+        const entRes = await context.request.post(`${server.baseURL}/api/features`, {
+            data: { type: "Feature", geometry: { type: "Point", coordinates: start }, properties: { type: "entrance", name: "Snap Back" } }
+        });
+        const entrance = await entRes.json();
+
+        await gotoAdmin(page, server.baseURL);
+        await page.waitForTimeout(1200);
+
+        const pageErrors = [];
+        page.on("pageerror", (e) => pageErrors.push(e.message));
+        let dialogMessage = null;
+        page.once("dialog", async (d) => { dialogMessage = d.message(); await d.accept(); });
+
+        const startPx = await pixelForLatLng(page, start);
+
+        await page.locator(TOOLBAR.editVertices).click();
+        await page.waitForTimeout(300);
+        await page.mouse.move(startPx.x, startPx.y);
+        await page.mouse.down();
+        await page.mouse.move(startPx.x + 30, startPx.y + 10, { steps: 5 });
+        await page.mouse.move(startPx.x + 60, startPx.y + 40, { steps: 5 });
+        await page.mouse.up();
+        await settle(page, 300);
+
+        await context.clearCookies();
+
+        await page.locator(".leaflet-draw-actions").getByText("Save", { exact: true }).click();
+        await settle(page, 600);
+
+        expect(dialogMessage).toContain("Could not save entrance");
+        expect(pageErrors).toEqual([]);
+
+        const after = await latLngForFeatureId(page, entrance.properties._id);
+        expect(after).not.toBeNull();
+        expect(after.lng).toBeCloseTo(start[0], 6);
+        expect(after.lat).toBeCloseTo(start[1], 6);
 
         await context.close();
     });

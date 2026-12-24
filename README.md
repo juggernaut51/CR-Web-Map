@@ -101,7 +101,7 @@ pg_dump "<DATABASE_PUBLIC_URL>" -Fc -f cr-map.dump
 To restore into an empty database:
 
 ```
-pg_restore --clean --no-owner -d "<DATABASE_PUBLIC_URL>" cr-map.dump
+pg_restore --clean --if-exists --no-owner -d "<DATABASE_PUBLIC_URL>" cr-map.dump
 ```
 
 ### JSON backup (features and walkways only)
@@ -111,7 +111,8 @@ Two lighter-weight options, both producing the same `{ "features": [...] }` shap
 
 - **Quick backup** — with the server running, save
   `https://<your-site>/api/features` and `https://<your-site>/api/walkways` from the
-  browser (e.g. "Save Page As" on each URL).
+  browser (e.g. "Save Page As" on each URL). These files also carry a
+  `"type": "FeatureCollection"` line alongside `"features"`, but restore the same way.
 - **Admin export** — in `/admin`, use "Download GeoJSON" to download `features.json`
   and `walkways.json` directly (see below).
 

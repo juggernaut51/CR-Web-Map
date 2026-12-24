@@ -85,6 +85,30 @@ async function layerExistsById(page, id) {
     }, id);
 }
 
+/**
+ * Returns the current lat/lng of the marker layer carrying this feature `_id`, or null
+ * if no such marker layer is on the captured map. Used to confirm a marker's on-screen
+ * position after an edit, as opposed to what's saved on the server.
+ * @param {import('@playwright/test').Page} page
+ * @param {string} id
+ * @returns {Promise<{lat:number,lng:number}|null>}
+ */
+async function latLngForFeatureId(page, id) {
+    return page.evaluate((targetId) => {
+        let found = null;
+        const visit = (layer) => {
+            if (found) return;
+            if (layer.feature && layer.feature.properties && layer.feature.properties._id === targetId && layer.getLatLng) {
+                found = layer.getLatLng();
+                return;
+            }
+            if (typeof layer.eachLayer === "function") layer.eachLayer(visit);
+        };
+        window.__crMap.eachLayer(visit);
+        return found;
+    }, id);
+}
+
 async function mapBoundingBox(page) {
     const box = await page.locator("#map").boundingBox();
     if (!box) throw new Error("#map has no bounding box — is the page loaded?");
@@ -225,6 +249,7 @@ module.exports = {
     clickAtLatLng,
     ctrlClickAtLatLng,
     layerExistsById,
+    latLngForFeatureId,
     mapBoundingBox,
     clickMapAt,
     ctrlClickMapAt,

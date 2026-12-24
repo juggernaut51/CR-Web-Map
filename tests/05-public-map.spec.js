@@ -260,4 +260,23 @@ test.describe("public map", () => {
 
         await context.close();
     });
+
+    test("the \"Couldn't load campus data\" toast stays visible, not just briefly", async ({ browser }) => {
+        const context = await browser.newContext();
+        await installAssetMocks(context);
+        await context.route("**/api/walkways", (route) =>
+            route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"boom"}' })
+        );
+        const page = await context.newPage();
+        await page.goto(server.baseURL + "/");
+        await page.waitForTimeout(1200);
+
+        expect(await page.locator("#toasts .toast").textContent()).toContain("Couldn't load campus data");
+
+        await page.waitForTimeout(6000);
+        expect(await page.locator("#toasts .toast").count()).toBe(1);
+        expect(await page.locator("#toasts .toast").textContent()).toContain("Couldn't load campus data");
+
+        await context.close();
+    });
 });

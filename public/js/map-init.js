@@ -10,7 +10,7 @@
         toast.style.color = "white";
         toast.textContent = message;
         container.appendChild(toast);
-        setTimeout(() => toast.remove(), 4000);
+        // Stays on screen until the page is reloaded — there's no data to show otherwise.
     }
 
     let features, walkways;
