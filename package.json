@@ -23,7 +23,7 @@
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",
-    "@turf/turf": "6.5.0",
+    "@turf/turf": "7.5.1",
     "leaflet": "1.9.4",
     "leaflet-draw": "1.0.4",
     "leaflet-path-drag": "1.1.0",

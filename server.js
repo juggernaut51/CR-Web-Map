@@ -60,8 +60,7 @@ function createApp() {
                     ],
                     "script-src": [
                         "'self'",
-                        "https://unpkg.com",
-                        "'unsafe-eval'"
+                        "https://unpkg.com"
                     ],
                     "style-src": [
                     "'self'",
