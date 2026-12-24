@@ -253,4 +253,46 @@ test.describe("admin deletes", () => {
 
         await context.close();
     });
+
+    test("Bulk select walkways from the menu: dragging a box over 2 walkways selects both and Delete confirms 2", async ({ browser }) => {
+        const { context, page } = await newAdminPage(browser);
+
+        const messages = [];
+        queueDialogs(page, [
+            async (d) => { messages.push(d.message()); await d.accept(); },
+            async (d) => { messages.push(d.message()); await d.dismiss(); }
+        ]);
+
+        // Each walkway ends inside the box, since box select judges each piece by its last point.
+        const wa = await postWalkway(context, "Menu Box A", [[CX - 0.00013, CY + 0.00002], [CX - 0.00003, CY + 0.00002]]);
+        const wb = await postWalkway(context, "Menu Box B", [[CX + 0.00023, CY - 0.00002], [CX + 0.00013, CY - 0.00002]]);
+        await gotoAdmin(page, server.baseURL);
+        await page.waitForTimeout(1200);
+
+        const deletes = trackRequests(page, (r) => r.method() === "DELETE" && r.url().includes("/api/walkways"));
+
+        await openDrawerAction(page, "bulk-select");
+        await settle(page, 200);
+        expect(messages[0]).toBe("Drag a box to select walkway segments. Press Delete to remove them.");
+
+        const from = await pixelForLatLng(page, [CX - 0.0001, CY - 0.00005]);
+        const to = await pixelForLatLng(page, [CX + 0.0002, CY + 0.00005]);
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(to.x, to.y, { steps: 8 });
+        await page.mouse.up();
+        await settle(page, 300);
+
+        // Panning is back on once the box is done.
+        expect(await page.evaluate(() => window.__crMap.dragging.enabled())).toBe(true);
+
+        await page.keyboard.press("Delete");
+        await settle(page, 400);
+        expect(messages[1]).toBe("Delete 2 walkway segments? This cannot be undone.");
+        expect(deletes.list).toHaveLength(0);
+        expect(await layerExistsById(page, wa.properties._id)).toBe(true);
+        expect(await layerExistsById(page, wb.properties._id)).toBe(true);
+
+        await context.close();
+    });
 });

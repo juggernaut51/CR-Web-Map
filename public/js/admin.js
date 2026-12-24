@@ -258,7 +258,8 @@
                 alert("Tips:\n- Use draw controls (top-left) to add/edit features.\n- Shortcuts: B building, E entrance, S stairwell, R room, W walkway, P parking.\n- Use the gear for settings.");
             }
             if (action === "bulk-select") {
-                beginBoxSelect();
+                if (!editMode) toggleWalkwayEditMode();
+                else beginBoxSelect();
                 alert("Drag a box to select walkway segments. Press Delete to remove them.");
             }
             if (action === "polygon-delete") {
@@ -937,7 +938,7 @@
          * @returns {void}
          */
         function beginBoxSelect() {
-            boxState = { start: null, rect: null, mask: null };
+            boxState = { start: null, rect: null, mask: null, panWasOn: false };
             map._container.style.cursor = "crosshair";
             map.on("mousedown", onBoxMouseDown);
             multiSelectMode = true;
@@ -954,6 +955,7 @@
             map.off("mouseup", onBoxMouseUp);
             if (boxState && boxState.rect) { boxState.rect.remove(); }
             if (boxState && boxState.mask) { boxState.mask.remove(); }
+            restoreBoxPanning();
             boxState = null;
             multiSelectMode = false;
         }
@@ -967,6 +969,11 @@
             if (!editMode) return;
             const latlng = map.mouseEventToLatLng(e.originalEvent || e);
             boxState.start = latlng;
+            // Hold the map still while the box is dragged; panning comes back on mouseup.
+            if (map.dragging.enabled()) {
+                map.dragging.disable();
+                boxState.panWasOn = true;
+            }
             map.on("mousemove", onBoxMouseMove);
             map.on("mouseup", onBoxMouseUp);
         }
@@ -992,6 +999,7 @@
          * @returns {void}
          */
         function onBoxMouseUp() {
+            restoreBoxPanning();
             if (!editMode || !boxState || !boxState.rect) return;
             const bounds = boxState.rect.getBounds();
             selectWalkwaysInRect(walkwayLayer, bounds, multiSelection);
@@ -999,6 +1007,17 @@
             map.off("mouseup", onBoxMouseUp);
             if (boxState.rect) { boxState.rect.remove(); boxState.rect = null; }
             refreshSelectionStyles(walkwayLayer, multiSelection);
+        }
+
+        /**
+         * Turns map panning back on if a box drag turned it off.
+         * @returns {void}
+         */
+        function restoreBoxPanning() {
+            if (boxState && boxState.panWasOn) {
+                map.dragging.enable();
+                boxState.panWasOn = false;
+            }
         }
 
         /**
