@@ -1,5 +1,7 @@
 # CR Web Map
 
+[![Tests](https://github.com/juggernaut51/CR-Web-Map/actions/workflows/tests.yml/badge.svg)](https://github.com/juggernaut51/CR-Web-Map/actions/workflows/tests.yml)
+
 An interactive campus map for College of the Redwoods, with a public map view and an
 admin editor for buildings, rooms, entrances, stairwells, parking lots and walkways.
 
@@ -174,3 +176,8 @@ npm test
 - Tests run with a single worker, in the order the spec files are listed, since each
   spec file's tests share one freshly seeded database and one `node server.js` instance
   for that file.
+
+The same suite also runs on GitHub for every push, against a Postgres service container
+(`.github/workflows/tests.yml`). To see results: the check mark next to the commit, the
+Actions tab, or, if a run fails, the `test-results` artifact on that run's summary page,
+which holds the Playwright traces — open one with `npx playwright show-trace <file>`.
