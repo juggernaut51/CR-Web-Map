@@ -13,6 +13,11 @@ const BLANK_PNG = Buffer.from(
 );
 const BLANK_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"></svg>';
 
+// Appended to the served leaflet.js so every page stashes its Leaflet map on
+// window.__crMap as soon as it's constructed. It runs right after Leaflet defines L and
+// before any app script, so tests can always reach the map (see helpers/draw.js).
+const MAP_CAPTURE_HOOK = "\nL.Map.addInitHook(function () { window.__crMap = this; });\n";
+
 /**
  * Maps an unpkg URL path (e.g. "/leaflet@1.9.4/dist/leaflet.css" or
  * "/@turf/turf@6.5.0/turf.min.js") to the matching file under node_modules.
@@ -46,10 +51,14 @@ async function installAssetMocks(context) {
         const url = new URL(route.request().url());
         const localPath = resolveUnpkgPath(url.pathname);
         if (localPath && fs.existsSync(localPath)) {
+            let body = fs.readFileSync(localPath);
+            if (/^\/leaflet@[^/]+\/dist\/leaflet\.js$/.test(url.pathname)) {
+                body = Buffer.concat([body, Buffer.from(MAP_CAPTURE_HOOK)]);
+            }
             return route.fulfill({
                 status: 200,
                 contentType: contentTypeFor(localPath),
-                body: fs.readFileSync(localPath)
+                body
             });
         }
         return route.fulfill({ status: 404, body: "Not found" });

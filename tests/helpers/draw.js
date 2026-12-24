@@ -7,28 +7,15 @@
 const CAMPUS_CENTER = [-124.19603359276114, 40.69803104641056];
 
 /**
- * Makes every page in this browser context stash its Leaflet map instance on
- * window.__crMap as soon as it's created, by patching L.Map.prototype.setView (which
- * CR.initMap calls immediately after construction). This lets tests convert a feature's
- * real lat/lng — which may differ slightly from where it was clicked, since the app
- * snaps new walkway points within 3m of existing nodes — into the exact pixel to click
+ * Kept for compatibility with existing callers; does nothing. Every page's Leaflet map is
+ * stashed on window.__crMap as soon as it's created by a hook that installAssetMocks
+ * (helpers/assets.js) appends to the served leaflet.js. This lets tests convert a
+ * feature's real lat/lng — which may differ slightly from where it was clicked, since the
+ * app snaps new walkway points within 3m of existing nodes — into the exact pixel to click
  * to select it, instead of assuming the click coordinate is still where the geometry is.
  * @param {import('@playwright/test').BrowserContext} context
  */
-async function installMapCapture(context) {
-    await context.addInitScript(() => {
-        const poll = setInterval(() => {
-            if (window.L && window.L.Map && window.L.Map.prototype.setView) {
-                clearInterval(poll);
-                const orig = window.L.Map.prototype.setView;
-                window.L.Map.prototype.setView = function (...args) {
-                    window.__crMap = this;
-                    return orig.apply(this, args);
-                };
-            }
-        }, 10);
-    });
-}
+async function installMapCapture(context) {}
 
 /**
  * Converts a [lng,lat] coordinate to page-relative pixel coordinates using the page's
