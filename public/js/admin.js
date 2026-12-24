@@ -191,6 +191,11 @@
                     }
                     const idx = walkwayFeatures.findIndex(f => f.properties && f.properties._id === id);
                     if (idx >= 0) walkwayFeatures.splice(idx, 1);
+                    const toRemove = [];
+                    walkwayLayer.eachLayer(function (wl) {
+                        if (wl.feature && wl.feature.properties && wl.feature.properties._id === id) toRemove.push(wl);
+                    });
+                    toRemove.forEach(function (wl) { walkwayLayer.removeLayer(wl); });
                 } else {
                     // Building / room / entrance / parking deletion
                     try {

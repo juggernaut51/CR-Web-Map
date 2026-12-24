@@ -8,7 +8,9 @@ const {
     installMapCapture,
     drawPolygonAtLatLngs,
     ctrlClickAtLatLng,
-    layerExistsById
+    pixelForLatLng,
+    layerExistsById,
+    TOOLBAR
 } = require("./helpers/draw");
 
 const [CX, CY] = CAMPUS_CENTER;
@@ -197,6 +199,57 @@ test.describe("admin deletes", () => {
         await openDrawerAction(page, "remove-stray-points");
         await settle(page, 400);
         expect(msg2).toBe("No stray points found.");
+
+        await context.close();
+    });
+
+    test("a walkway deleted with the toolbar delete tool is not picked up by a later box select", async ({ browser }) => {
+        const { context, page } = await newAdminPage(browser);
+
+        const messages = [];
+        queueDialogs(page, [async (d) => { messages.push(d.message()); await d.accept(); }]);
+
+        const gone = await postWalkway(context, "Toolbar Gone", [[CX - 0.00013, CY + 0.00002], [CX - 0.00003, CY + 0.00002]]);
+        const kept = await postWalkway(context, "Box Kept", [[CX + 0.00023, CY - 0.00002], [CX + 0.00013, CY - 0.00002]]);
+        const goneId = gone.properties._id;
+        const keptId = kept.properties._id;
+        await gotoAdmin(page, server.baseURL);
+        await page.waitForTimeout(1200);
+
+        const deletes = trackRequests(page, (r) => r.method() === "DELETE" && r.url().includes("/api/walkways"));
+
+        await page.locator(TOOLBAR.deleteTool).click();
+        await page.waitForTimeout(300);
+        const gonePx = await pixelForLatLng(page, midpoint(gone.geometry.coordinates));
+        await page.mouse.click(gonePx.x, gonePx.y);
+        await page.waitForTimeout(300);
+        await page.locator(".leaflet-draw-actions").getByText("Save", { exact: true }).click();
+        await settle(page, 600);
+
+        expect(deletes.list).toHaveLength(1);
+        expect(deletes.list[0].url.endsWith("/" + goneId)).toBe(true);
+        deletes.list.length = 0;
+
+        // Walkway edit mode (X) turns on box select; hold the map still so the drag draws a box.
+        // The box crosses both walkways, each of which ends inside it, since box select only
+        // picks lines that cross its edge and judges each piece by its last point.
+        await page.keyboard.press("x");
+        await page.evaluate(() => window.__crMap.dragging.disable());
+        const from = await pixelForLatLng(page, [CX - 0.0001, CY - 0.00005]);
+        const to = await pixelForLatLng(page, [CX + 0.0002, CY + 0.00005]);
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(to.x, to.y, { steps: 8 });
+        await page.mouse.up();
+        await settle(page, 300);
+
+        await openDrawerAction(page, "delete-selected");
+        await settle(page, 600);
+
+        expect(messages[0]).toBe("Delete 1 walkway segments? This cannot be undone.");
+        expect(deletes.list).toHaveLength(1);
+        expect(deletes.list[0].url.endsWith("/" + keptId)).toBe(true);
+        expect(deletes.list.some((d) => d.url.endsWith("/" + goneId))).toBe(false);
 
         await context.close();
     });
