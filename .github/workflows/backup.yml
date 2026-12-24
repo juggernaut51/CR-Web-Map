@@ -1,0 +1,60 @@
+name: Weekly backup
+
+on:
+  schedule:
+    - cron: '17 9 * * 1'
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/backup.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Download live campus data
+        run: |
+          curl --fail --retry 3 --retry-delay 5 --max-time 30 -o features.json \
+            https://cr-web-map-production.up.railway.app/api/features
+          curl --fail --retry 3 --retry-delay 5 --max-time 30 -o walkways.json \
+            https://cr-web-map-production.up.railway.app/api/walkways
+
+      - name: Validate downloaded data
+        run: |
+          : > counts.txt
+          for file in features.json walkways.json; do
+            count=$(jq -e '.features | length' "$file") || {
+              echo "::error::$file did not parse as JSON with a features array"
+              exit 1
+            }
+            if [ "$count" -eq 0 ]; then
+              echo "::error::$file has zero features"
+              exit 1
+            fi
+            echo "$file: $count features" >> counts.txt
+          done
+
+      - name: Write job summary
+        run: |
+          echo "## Weekly backup" >> "$GITHUB_STEP_SUMMARY"
+          while read -r line; do
+            echo "- $line" >> "$GITHUB_STEP_SUMMARY"
+          done < counts.txt
+
+      - name: Set artifact date
+        id: date
+        run: echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: campus-data-${{ steps.date.outputs.date }}
+          path: |
+            features.json
+            walkways.json
+          retention-days: 90
+          if-no-files-found: error

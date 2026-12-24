@@ -127,6 +127,26 @@ The admin editor's "Download GeoJSON" button downloads two files, `features.json
 `walkways.json`, each shaped exactly like the corresponding file in `data/`. The browser
 may ask once to allow multiple downloads from the page — allow it so both files save.
 
+### Automatic weekly backup (GitHub Actions)
+
+A scheduled workflow (`.github/workflows/backup.yml`) downloads `features.json` and
+`walkways.json` from the live site every Monday at 09:17 UTC, checks that both are valid
+and non-empty, and uploads them as a build artifact. It can also be run on demand from
+the Actions tab.
+
+To get a copy: open the repo's **Actions** tab, select the **Weekly backup** workflow,
+pick a run, and download its `campus-data-<date>` artifact. Artifacts are kept for 90
+days.
+
+It restores the same way as the other JSON backups above: put the two files in `data/`,
+point the server at an empty database, and start it with `SEED_FROM_JSON=true`. Like the
+other JSON backups, it does not include bug reports — only a full `pg_dump` does.
+
+GitHub automatically pauses scheduled workflows in public repositories after 60 days
+with no repository activity. If the weekly run stops appearing, open the **Actions**
+tab, select **Weekly backup**, and re-enable it from the workflow's "..." menu (or push
+any commit, which reactivates scheduled workflows).
+
 ## Tests
 
 `npm test` runs a Playwright suite (`tests/`) that drives the real app — both pages, in a
