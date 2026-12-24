@@ -144,8 +144,8 @@ other JSON backups, it does not include bug reports — only a full `pg_dump` do
 
 GitHub automatically pauses scheduled workflows in public repositories after 60 days
 with no repository activity. If the weekly run stops appearing, open the **Actions**
-tab, select **Weekly backup**, and re-enable it from the workflow's "..." menu (or push
-any commit, which reactivates scheduled workflows).
+tab, select **Weekly backup**, and click the "Enable workflow" button (or use the "..."
+menu). Any commit within the 60 days keeps it from pausing in the first place.
 
 ## Tests
 
