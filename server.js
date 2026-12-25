@@ -5,7 +5,6 @@ const crypto = require("crypto");
 const session = require("express-session");
 const PgStore = require("connect-pg-simple")(session);
 const { pool } = require("./db");
-const flash = require("connect-flash");
 const compression = require("compression");
 const helmet = require("helmet");
 const morgan = require("morgan");
@@ -153,7 +152,7 @@ function createApp() {
             }
         })
     );
-    app.use(flash());
+    app.use(flash);
 
     app.use("/static", versionedStatic(path.join(__dirname, "public")));
     app.use("/vendor/leaflet", vendorStatic("leaflet/dist", [
@@ -318,6 +317,32 @@ function handleLogout(req, res) {
     req.session.isAdmin = false;
     req.flash("success", "Logged out.");
     res.redirect("/");
+}
+
+/**
+ * Express middleware that adds req.flash for one-time messages kept in the session.
+ * req.flash(type, message) stores a message; req.flash(type) returns and clears the
+ * stored messages of that type. Reading never touches the session when there are no
+ * messages, so a visit without any doesn't create or save a session.
+ * @param {import('express').Request} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ */
+function flash(req, res, next) {
+    req.flash = (type, message) => {
+        if (message !== undefined) {
+            const stored = req.session.flash || (req.session.flash = {});
+            (stored[type] = stored[type] || []).push(message);
+            return stored[type].length;
+        }
+        const stored = req.session.flash;
+        if (!stored || !stored[type]) return [];
+        const messages = stored[type];
+        delete stored[type];
+        if (Object.keys(stored).length === 0) delete req.session.flash;
+        return messages;
+    };
+    next();
 }
 
 /**
