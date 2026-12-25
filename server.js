@@ -1,6 +1,7 @@
 const express = require("express");
 const path = require("path");
 const fs = require("fs");
+const crypto = require("crypto");
 const session = require("express-session");
 const PgStore = require("connect-pg-simple")(session);
 const { pool } = require("./db");
@@ -26,6 +27,37 @@ dotenv.config();
 const asyncHandler = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
 /**
+ * Serves files from a folder, caching them for a year when the URL carries a ?v=
+ * version stamp and for a day otherwise, such as fonts that vendor stylesheets reference.
+ * @param {string} root
+ * @returns {import('express').RequestHandler}
+ */
+function versionedStatic(root) {
+    const versioned = express.static(root, { maxAge: "1y", immutable: true });
+    const unversioned = express.static(root, { maxAge: "1d" });
+    return (req, res, next) => (req.query.v !== undefined ? versioned : unversioned)(req, res, next);
+}
+
+/**
+ * Sends a JSON body with a weak ETag computed from it and Cache-Control: no-cache, so
+ * browsers revalidate on every visit and get a 304 with no body when nothing changed.
+ * @param {import('express').Request} req
+ * @param {import('express').Response} res
+ * @param {unknown} data
+ */
+function sendJsonWithEtag(req, res, data) {
+    const body = JSON.stringify(data);
+    const etag = 'W/"' + crypto.createHash("sha256").update(body).digest("base64url") + '"';
+    res.setHeader("ETag", etag);
+    res.setHeader("Cache-Control", "no-cache");
+    const ifNoneMatch = req.get("If-None-Match");
+    if (ifNoneMatch && ifNoneMatch.split(",").some((tag) => tag.trim().replace(/^W\//, "") === etag.slice(2))) {
+        return res.status(304).end();
+    }
+    res.type("json").send(body);
+}
+
+/**
  * Serves only the listed files from a package folder under node_modules, plus every
  * file that the listed stylesheets reference with url(), such as images and fonts.
  * Anything else in the package is left unreachable.
@@ -44,7 +76,7 @@ function vendorStatic(pkgDir, files) {
             allowed.add("/" + path.posix.normalize(path.posix.join(path.posix.dirname(file), ref)));
         }
     }
-    const serve = express.static(root, { maxAge: "1d" });
+    const serve = versionedStatic(root);
     return (req, res, next) => (allowed.has(req.path) ? serve(req, res, next) : next());
 }
 
@@ -123,7 +155,7 @@ function createApp() {
     );
     app.use(flash());
 
-    app.use("/static", express.static(path.join(__dirname, "public"), { maxAge: "1d" }));
+    app.use("/static", versionedStatic(path.join(__dirname, "public")));
     app.use("/vendor/leaflet", vendorStatic("leaflet/dist", [
         "leaflet.css",
         "leaflet.js",
@@ -161,9 +193,9 @@ function createApp() {
     app.post("/api/features", requireAuth, asyncHandler(apiCreateOrUpdateFeature));
     app.delete("/api/features/:id", requireAuth, asyncHandler(apiDeleteFeature));
 
-    app.get("/api/walkways", asyncHandler(async (_req, res) => {
+    app.get("/api/walkways", asyncHandler(async (req, res) => {
         const features = await readAllWalkways();
-        res.json({ type: "FeatureCollection", features });
+        sendJsonWithEtag(req, res, { type: "FeatureCollection", features });
     }));
     app.post("/api/walkways", requireAuth, asyncHandler(async (req, res) => {
         const saved = await upsertWalkway(req.body);
@@ -315,12 +347,12 @@ function requireAuthPage(req, res, next) {
 
 /**
  * Returns all stored GeoJSON features.
- * @param {import('express').Request} _req
+ * @param {import('express').Request} req
  * @param {import('express').Response} res
  */
-async function apiGetFeatures(_req, res) {
+async function apiGetFeatures(req, res) {
     const features = await readAllFeatures();
-    res.json({ type: "FeatureCollection", features });
+    sendJsonWithEtag(req, res, { type: "FeatureCollection", features });
 }
 
 /**
