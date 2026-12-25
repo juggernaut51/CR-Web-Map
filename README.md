@@ -147,6 +147,26 @@ with no repository activity. If the weekly run stops appearing, open the **Actio
 tab, select **Weekly backup**, and click the "Enable workflow" button (or use the "..."
 menu). Any commit within the 60 days keeps it from pausing in the first place.
 
+## Health check and alerts
+
+`GET /healthz` runs `SELECT 1` against the database and answers `200` with
+`{"ok":true}`, or `503` with `{"ok":false}` if the query fails or takes longer than about
+3 seconds. It is never cached and never creates a session or sets a cookie.
+
+Two scheduled GitHub Actions workflows watch the live site:
+
+- **Uptime check** (`.github/workflows/uptime.yml`) runs every 6 hours. It checks that `/`
+  answers 200, `/api/features` returns a non-empty `features` array, `/healthz` answers
+  200, and `/admin` redirects (302) when logged out.
+- **Security audit** (`.github/workflows/audit.yml`) runs every Wednesday. It runs
+  `npm ci` and `npm audit --omit=dev` on Node 24 and fails on any advisory in the
+  production dependencies.
+
+Both can also be run on demand from the Actions tab. When a scheduled run fails, GitHub
+emails the failure to the account that last changed the workflow's schedule (the `cron`
+line). Like the weekly backup, both are paused by GitHub after 60 days without commits; see
+above for how to re-enable them.
+
 ## Tests
 
 `npm test` runs a Playwright suite (`tests/`) that drives the real app — both pages, in a

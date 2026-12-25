@@ -38,6 +38,14 @@ test.describe("server auth and assets", () => {
         expect(res.headers()["location"]).toBe("/");
     });
 
+    test("GET /healthz returns ok without caching or a session cookie", async ({ request }) => {
+        const res = await request.get(`${server.baseURL}/healthz`);
+        expect(res.status()).toBe(200);
+        expect(res.headers()["cache-control"]).toBe("no-store");
+        expect(res.headers()["set-cookie"]).toBeUndefined();
+        expect(await res.json()).toEqual({ ok: true });
+    });
+
     test("logged-out GET /api/bugs returns 401 JSON", async ({ request }) => {
         const res = await request.get(`${server.baseURL}/api/bugs`);
         expect(res.status()).toBe(401);

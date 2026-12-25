@@ -1,0 +1,58 @@
+name: Uptime check
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  uptime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    env:
+      SITE_URL: https://cr-web-map-production.up.railway.app
+
+    steps:
+      - name: Check home page
+        run: |
+          status=$(curl --silent --output response.txt --write-out '%{http_code}' \
+            --retry 3 --retry-delay 5 --retry-all-errors --max-time 30 "$SITE_URL/")
+          if [ "$status" != "200" ]; then
+            echo "::error::/ answered $status, expected 200"
+            exit 1
+          fi
+
+      - name: Check features API
+        run: |
+          curl --fail --retry 3 --retry-delay 5 --max-time 30 -o features.json \
+            "$SITE_URL/api/features"
+          count=$(jq -e '.features | length' features.json) || {
+            echo "::error::/api/features did not parse as JSON with a features array"
+            exit 1
+          }
+          if [ "$count" -eq 0 ]; then
+            echo "::error::/api/features has zero features"
+            exit 1
+          fi
+
+      - name: Check health endpoint
+        run: |
+          status=$(curl --silent --output response.txt --write-out '%{http_code}' \
+            --retry 3 --retry-delay 5 --retry-all-errors --max-time 30 "$SITE_URL/healthz")
+          if [ "$status" != "200" ]; then
+            echo "::error::/healthz answered $status, expected 200"
+            exit 1
+          fi
+
+      - name: Check admin redirects when logged out
+        run: |
+          status=$(curl --silent --output response.txt --write-out '%{http_code}' \
+            --retry 3 --retry-delay 5 --retry-all-errors --max-time 30 "$SITE_URL/admin")
+          if [ "$status" != "302" ]; then
+            echo "::error::/admin answered $status, expected 302"
+            exit 1
+          fi

@@ -83,6 +83,8 @@ function createApp() {
     app.use(morgan("combined"));
     app.use(express.json({ limit: "2mb" }));
     app.use(express.urlencoded({ extended: true }));
+    // Registered before the session middleware so health checks never create a session.
+    app.get("/healthz", handleHealthz);
     app.use(
         session({
             secret: process.env.SESSION_SECRET,
@@ -167,6 +169,30 @@ function createApp() {
     app.use(handleError);
 
     return app;
+}
+
+/**
+ * Reports whether the server can reach the database, for uptime checks.
+ * @param {import('express').Request} _req
+ * @param {import('express').Response} res
+ */
+async function handleHealthz(_req, res) {
+    res.setHeader("Cache-Control", "no-store");
+    let timer;
+    try {
+        await Promise.race([
+            pool.query("SELECT 1"),
+            new Promise((_, reject) => {
+                timer = setTimeout(() => reject(new Error("Health check timed out")), 3000);
+            })
+        ]);
+        res.json({ ok: true });
+    } catch (err) {
+        console.error("Health check failed:", err.message);
+        res.status(503).json({ ok: false });
+    } finally {
+        clearTimeout(timer);
+    }
 }
 
 /**
