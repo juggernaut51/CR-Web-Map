@@ -162,6 +162,7 @@ button, .btn{
 }
 .modal-header{ display:flex; align-items:center; justify-content:space-between; gap:.5rem; }
 .modal-header h3{ margin:0; }
+.modal-header .ghost{ color: var(--ink); border-color: #ccc; }
 .modal-body{ display:flex; flex-direction:column; gap:.6rem; margin-top:.4rem; }
 .modal-body label{ font-weight:700; color: var(--ink); }
 .fullwidth{ width:100%; text-align:center; }

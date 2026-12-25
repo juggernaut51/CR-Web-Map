@@ -51,15 +51,15 @@
     <div class="mobile-search-overlay" id="mobile-search-overlay">
         <div class="mobile-search-inputs">
             <div class="mobile-search-row">
-                <span class="search-dot dot-a"></span>
+                <span class="search-dot dot-a" aria-hidden="true"></span>
                 <input type="search" class="mobile-search-input" id="mobile-from-input"
-                       placeholder="From: building, room…" autocomplete="off" />
+                       placeholder="From: building, room…" aria-label="From: building or room" autocomplete="off" />
             </div>
             <div class="mobile-search-line"></div>
             <div class="mobile-search-row">
-                <span class="search-dot dot-b"></span>
+                <span class="search-dot dot-b" aria-hidden="true"></span>
                 <input type="search" class="mobile-search-input" id="mobile-to-input"
-                       placeholder="To: building, room…" autocomplete="off" />
+                       placeholder="To: building, room…" aria-label="To: building or room" autocomplete="off" />
             </div>
         </div>
         <div class="mobile-action-col">
@@ -77,9 +77,9 @@
 
     <div class="sidebar" id="route-sidebar">
         <header>
-            <h3>Walking directions</h3>
+            <h3 id="route-sidebar-title">Walking directions</h3>
         </header>
-        <main>
+        <div class="sidebar-body" role="region" aria-labelledby="route-sidebar-title" tabindex="0">
             <p class="muted">
                 Drop a start and destination anywhere on the map. We snap to the closest walkway (within 150m) for a clean route.
             </p>
@@ -120,8 +120,9 @@
             </fieldset>
             </div>
             </div>
-        </main>
+        </div>
     </div>
+    <p class="sr-only" id="route-status" role="status" aria-live="polite" aria-atomic="true"></p>
 
     <nav class="utility-drawer" id="utility-drawer" aria-hidden="true">
         <header class="drawer-header">

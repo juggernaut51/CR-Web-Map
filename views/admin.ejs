@@ -38,7 +38,7 @@
 
     <form action="<%= isAdmin ? '/logout' : '/login' %>" method="post" class="actions">
         <% if (!isAdmin) { %>
-            <input name="password" type="password" placeholder="Admin password" />
+            <input name="password" type="password" placeholder="Admin password" aria-label="Admin password" />
             <button type="submit" class="ghost">Login</button>
         <% } else { %>
             <button type="submit">Logout</button>
@@ -163,7 +163,7 @@
         <header>
             <h3 style="margin: 0; font-family: var(--heading-font-family);">Edit Building</h3>
         </header>
-        <main>
+        <div>
             <fieldset>
                 <legend>Building Details</legend>
                 <input type="hidden" id="inspect-id" />
@@ -181,7 +181,7 @@
                 <button id="inspect-cancel" class="ghost" style="color: var(--ink); border-color: #d7c9c4;">Cancel</button>
                 <button id="inspect-save">Save Changes</button>
             </div>
-        </main>
+        </div>
     </aside>
 
 

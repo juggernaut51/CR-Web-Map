@@ -945,6 +945,7 @@
         const endLabel = document.getElementById("route-end-label");
         const distanceLabel = document.getElementById("route-distance-label");
         const endSearchBtn = document.getElementById("route-end-btn");
+        const routeStatus = document.getElementById("route-status");
 
         if (startSearchInput) startSearchInput.value = "";
         if (endSearchInput) endSearchInput.value = "";
@@ -1010,6 +1011,11 @@
             return baseGraph;
         }
 
+        // Screen readers read this polite live region out when the route result changes
+        function announce(text) {
+            if (routeStatus) routeStatus.textContent = text;
+        }
+
         function formatLabel(coord, dist, name) {
             if (!coord) return "--";
             let text = coord[1].toFixed(5) + ", " + coord[0].toFixed(5);
@@ -1042,6 +1048,7 @@
             endMarker = null;
             routeLine = null;
             distanceLabel.textContent = "Distance: --";
+            announce("");
             // Clear turn-by-turn directions JN
             const stepsFieldset = document.getElementById("route-steps-fieldset");
             if (stepsFieldset) stepsFieldset.style.display = "none";   
@@ -1077,6 +1084,7 @@
             const graph = cloneGraph(getBaseGraph());
             if (!graph.nodes.length) {
                 distanceLabel.textContent = "Distance: (no walkways)";
+                announce(distanceLabel.textContent);
                 return;
             }
 
@@ -1092,6 +1100,7 @@
             const ends = insertOptions(endOptions);
             if (!starts.length || !ends.length) {
                 distanceLabel.textContent = "Distance: (click closer to a walkway)";
+                announce(distanceLabel.textContent);
                 return;
             }
 
@@ -1102,6 +1111,7 @@
             );
             if (!result) {
                 distanceLabel.textContent = "Distance: (no path)";
+                announce(distanceLabel.textContent);
                 if (routeLine) mapInst.removeLayer(routeLine);
                 return;
             }
@@ -1121,6 +1131,8 @@
             const km = result.distanceKm;
             const m = km * 1000;
             distanceLabel.textContent = "Distance: " + (m < 1000 ? m.toFixed(0) + " m" : km.toFixed(2) + " km");
+            announce((startName && endName ? "Route from " + startName + " to " + endName + ". " : "Route found. ") +
+                distanceLabel.textContent + ".");
 
             // Generate turn-by-turn directions JN
             const pathNodes = result.path.map(idx => graph.nodes[idx]);
@@ -1406,15 +1418,13 @@ function notifyUser(message) {
                 });
             }
 
-            // Allow Enter key to trigger searches individually
+            // Enter in either search box runs the same search as the Search button
             [startSearchInput, endSearchInput].forEach(input => {
                 if (!input) return;
-                input.addEventListener("keyup", async (e) => {
+                input.addEventListener("keyup", (e) => {
                     if (e.key === "Enter") {
                         e.preventDefault();
-                        const role = input === startSearchInput ? "start" : "end";
-                        await executeSearch(input, role);
-                        safeRecompute();
+                        if (endSearchBtn) endSearchBtn.click();
                     }
                 });
             });
@@ -1451,13 +1461,21 @@ function notifyUser(message) {
 
         L.DomEvent.disableClickPropagation(drawer);
 
+        // While closed, the drawer sits off screen; inert keeps its buttons out of the tab order
+        drawer.inert = !drawer.classList.contains("open");
+
         const open = () => {
+            drawer.inert = false;
             drawer.classList.add("open");
             drawer.setAttribute("aria-hidden", "false");
             toggle.setAttribute("aria-expanded", "true");
             if (scrim) scrim.classList.add("visible");
+            // The drawer comes last in the page, so move focus into it
+            if (closeBtn) closeBtn.focus({ preventScroll: true });
         };
         const close = () => {
+            if (drawer.contains(document.activeElement)) toggle.focus({ preventScroll: true });
+            drawer.inert = true;
             drawer.classList.remove("open");
             drawer.setAttribute("aria-hidden", "true");
             toggle.setAttribute("aria-expanded", "false");
@@ -1671,6 +1689,72 @@ function notifyUser(message) {
 
         window.CR.openBugReport = openModal;
     }
+
+    /**
+     * Focus and keyboard handling for the first-visit welcome card. map-init.js shows and
+     * hides it by toggling its "open" class; this follows that class to move focus into
+     * the card when it opens and back to the page when it closes. Escape closes it.
+     */
+    function initWelcomeDialog() {
+        const scrim = document.getElementById("welcome-modal-scrim");
+        const gotIt = document.getElementById("welcome-got-it");
+        if (!scrim || !gotIt) return;
+
+        let wasOpen = false;
+        let returnFocusTo = null;
+        const isShown = (el) => el && el !== document.body && el.isConnected && !el.closest("[inert]") &&
+            el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
+
+        function sync() {
+            const open = scrim.classList.contains("open");
+            if (open === wasOpen) return;
+            wasOpen = open;
+            if (open) {
+                returnFocusTo = document.activeElement;
+                gotIt.focus();
+            } else {
+                const target = [
+                    returnFocusTo,
+                    document.getElementById("route-start-search"),
+                    document.getElementById("utility-toggle")
+                ].find(isShown);
+                if (target) target.focus();
+                returnFocusTo = null;
+            }
+        }
+
+        new MutationObserver(sync).observe(scrim, { attributes: true, attributeFilter: ["class"] });
+        sync();
+
+        document.addEventListener("keydown", (e) => {
+            if (!scrim.classList.contains("open")) return;
+            if (e.key === "Escape") {
+                e.preventDefault();
+                gotIt.click();
+            } else if (e.key === "Tab") {
+                // "Got it" is the card's only control, so keep focus on it while it is open
+                e.preventDefault();
+                gotIt.focus();
+            }
+        });
+    }
+
+    /**
+     * Closed dialogs are only faded out, so their controls would still be in the tab order.
+     * Each one is kept inert while it doesn't have the "open" class.
+     */
+    function keepClosedModalsInert() {
+        document.querySelectorAll(".modal-scrim").forEach((scrim) => {
+            const update = () => { scrim.inert = !scrim.classList.contains("open"); };
+            update();
+            new MutationObserver(update).observe(scrim, { attributes: true, attributeFilter: ["class"] });
+        });
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+        keepClosedModalsInert();
+        initWelcomeDialog();
+    });
 
     function initBugLog() {
         const btn = document.getElementById("view-bug-reports");

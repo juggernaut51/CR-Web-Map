@@ -137,7 +137,7 @@ footer.toasts{ position:fixed; bottom:10px; left:50%; transform:translateX(-50%)
     box-shadow:0 10px 26px rgba(0,0,0,.07); z-index:999; overflow:hidden;
 }
 .sidebar header{ padding:.65rem .8rem; background: var(--secondary-color); }
-.sidebar main{ padding:.8rem; max-height: 60vh; overflow:auto; }
+.sidebar .sidebar-body{ padding:.8rem; max-height: 60vh; overflow:auto; }
 fieldset{ border:1px solid #e6dad6; border-radius:10px; padding:.55rem .75rem; margin: .6rem 0; background:#fff; }
 legend{ color: var(--ink-muted); font-size:.9rem; padding: 0 .4rem; }
 label{ display:block; font-size:.9rem; color: var(--ink-muted); margin:.25rem 0 .15rem; }
@@ -235,7 +235,7 @@ input, select{
     background: linear-gradient(0deg, #fff, var(--secondary-color));
     border-bottom: 1px solid #e6dad6;
 }
-.sidebar main{ padding: .9rem; }
+.sidebar .sidebar-body{ padding: .9rem; }
 .sidebar-fieldgroup{ padding: .9rem; }
 fieldset{
     background: #fff;
@@ -381,6 +381,7 @@ button, .btn{
 }
 .modal-header{ display:flex; align-items:center; justify-content:space-between; gap:.5rem; }
 .modal-header h3{ margin:0; }
+.modal-header .ghost{ color: var(--ink); border-color: #ccc; }
 .modal-body{ display:flex; flex-direction:column; gap:.6rem; margin-top:.4rem; }
 .modal-body label{ font-weight:700; color: var(--ink); }
 .fullwidth{ width:100%; text-align:center; }
@@ -429,7 +430,8 @@ button, .btn{
         color: var(--ink);
         font-family: var(--default-font-family);
     }
-    .mobile-search-input::placeholder { color: #aaa; }
+    .mobile-search-input::placeholder { color: #757575; }
+    .mobile-search-input:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
     .mobile-action-col {
         display: flex;
         flex-direction: column;
@@ -558,7 +560,7 @@ button, .btn{
 
     .sidebar header h3 { margin: 0; }
 
-    .sidebar main {
+    .sidebar .sidebar-body {
         flex: 1 1 auto !important;
         overflow-y: auto !important;
         padding-bottom: 2rem !important;
@@ -566,7 +568,7 @@ button, .btn{
         flex-direction: column;
     }
     /* Put the route details first, so they show in the part-raised sheet */
-    .sidebar main > .muted { order: 1; }
+    .sidebar .sidebar-body > .muted { order: 1; }
 
     .sidebar-fieldgroup {
         padding-bottom: 2rem !important;
