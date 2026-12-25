@@ -5,13 +5,15 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>College of the Redwoods | Campus Map</title>
 
-    <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;600;700&family=Merriweather:wght@700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="/vendor/lato/400.css">
+    <link rel="stylesheet" href="/vendor/lato/700.css">
+    <link rel="stylesheet" href="/vendor/merriweather/700.css">
+    <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
     <!-- trying to fix the mobile responsiveness by adding the following line to the css link JN -->
     <link rel="stylesheet" href="/static/css/styles.css?v=<%= assetVersion %>">
 
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="https://unpkg.com/@turf/turf@7.5.1/turf.min.js"></script>
+    <script src="/vendor/leaflet/leaflet.js"></script>
+    <script src="/vendor/turf/turf.min.js"></script>
     <script src="/static/js/client.js?v=<%= assetVersion %>"></script>
 </head>
 <body class="app-shell">

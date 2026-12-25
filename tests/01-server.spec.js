@@ -3,6 +3,7 @@ const path = require("path");
 const { spawn } = require("child_process");
 const { resetTestDatabase } = require("./helpers/db");
 const { startServer } = require("./helpers/server");
+const { loginAsAdmin } = require("./helpers/actions");
 
 const PORT = 5301;
 const REPO_ROOT = path.join(__dirname, "..");
@@ -78,6 +79,23 @@ test.describe("server auth and assets", () => {
 
         const allVersions = new Set([...homeVersions, ...notFoundVersions, ...adminVersions]);
         expect(allVersions.size).toBe(1);
+    });
+
+    test("/, /admin and the CSP header name no unpkg or Google Fonts hosts", async ({ context }) => {
+        const thirdPartyHosts = /unpkg\.com|fonts\.g/;
+
+        const home = await context.request.get(`${server.baseURL}/`);
+        expect(home.status()).toBe(200);
+        expect(await home.text()).not.toMatch(thirdPartyHosts);
+        const csp = home.headers()["content-security-policy"];
+        expect(csp).toBeTruthy();
+        expect(csp).not.toMatch(thirdPartyHosts);
+
+        await loginAsAdmin(context, server.baseURL, server.adminPassword);
+        const admin = await context.request.get(`${server.baseURL}/admin`, { maxRedirects: 0 });
+        expect(admin.status()).toBe(200);
+        expect(await admin.text()).not.toMatch(thirdPartyHosts);
+        expect(admin.headers()["content-security-policy"]).not.toMatch(thirdPartyHosts);
     });
 });
 

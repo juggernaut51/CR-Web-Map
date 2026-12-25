@@ -1,5 +1,6 @@
 const express = require("express");
 const path = require("path");
+const fs = require("fs");
 const session = require("express-session");
 const PgStore = require("connect-pg-simple")(session);
 const { pool } = require("./db");
@@ -23,6 +24,29 @@ dotenv.config();
  * @returns {import('express').RequestHandler}
  */
 const asyncHandler = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+/**
+ * Serves only the listed files from a package folder under node_modules, plus every
+ * file that the listed stylesheets reference with url(), such as images and fonts.
+ * Anything else in the package is left unreachable.
+ * @param {string} pkgDir folder under node_modules, e.g. "leaflet/dist"
+ * @param {string[]} files paths relative to pkgDir
+ * @returns {import('express').RequestHandler}
+ */
+function vendorStatic(pkgDir, files) {
+    const root = path.join(__dirname, "node_modules", pkgDir);
+    const allowed = new Set();
+    for (const file of files) {
+        allowed.add("/" + file);
+        if (!file.endsWith(".css")) continue;
+        const css = fs.readFileSync(path.join(root, file), "utf8");
+        for (const [, ref] of css.matchAll(/url\(\s*['"]?([^'")#]+)['"]?\s*\)/g)) {
+            allowed.add("/" + path.posix.normalize(path.posix.join(path.posix.dirname(file), ref)));
+        }
+    }
+    const serve = express.static(root, { maxAge: "1d" });
+    return (req, res, next) => (allowed.has(req.path) ? serve(req, res, next) : next());
+}
 
 /**
  * Initializes and configures the Express application.
@@ -55,25 +79,19 @@ function createApp() {
                         "data:",
                         "https://www.redwoods.edu",
                         "https://*.tile.openstreetmap.org",
-                        "https://unpkg.com",
                         "https://server.arcgisonline.com"
                     ],
                     "script-src": [
-                        "'self'",
-                        "https://unpkg.com"
+                        "'self'"
                     ],
                     "style-src": [
                     "'self'",
-                    "'unsafe-inline'",
-                    "https://unpkg.com",
-                    "https://fonts.googleapis.com"
+                    "'unsafe-inline'"
                     ],
                     "font-src": [
-                        "'self'",
-                        "https://fonts.gstatic.com"
+                        "'self'"
                     ],
-                    // Allow connections to unpkg.com for loading source maps and resources
-                    "connect-src": ["'self'", "https://unpkg.com"], 
+                    "connect-src": ["'self'"],
                     "frame-src": ["'self'"]
                 }
             }
@@ -106,6 +124,17 @@ function createApp() {
     app.use(flash());
 
     app.use("/static", express.static(path.join(__dirname, "public"), { maxAge: "1d" }));
+    app.use("/vendor/leaflet", vendorStatic("leaflet/dist", [
+        "leaflet.css",
+        "leaflet.js",
+        "images/marker-icon-2x.png",
+        "images/marker-shadow.png"
+    ]));
+    app.use("/vendor/leaflet-draw", vendorStatic("leaflet-draw/dist", ["leaflet.draw.css", "leaflet.draw.js"]));
+    app.use("/vendor/leaflet-path-drag", vendorStatic("leaflet-path-drag/dist", ["L.Path.Drag.js"]));
+    app.use("/vendor/turf", vendorStatic("@turf/turf", ["turf.min.js"]));
+    app.use("/vendor/lato", vendorStatic("@fontsource/lato", ["400.css", "700.css"]));
+    app.use("/vendor/merriweather", vendorStatic("@fontsource/merriweather", ["700.css"]));
 
     const loginLimiter = rateLimit({
         windowMs: 15 * 60 * 1000,

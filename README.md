@@ -209,10 +209,10 @@ npm test
   needs the `CREATEDB` privilege for this.
 - The suite refuses to run at all unless `TEST_POSTGRES_HOST` resolves to `localhost`,
   `127.0.0.1` or `::1` — it will not run against a remote or production database.
-- The map libraries the pages load from unpkg (Leaflet, Leaflet.draw, Turf, and
-  leaflet-path-drag) are served from `node_modules` instead during tests, and every
-  other external host (map tiles, fonts, the campus logo) is answered locally too, so
-  the suite needs no internet access and `npm ci` does not download a browser — only
+- The map libraries (Leaflet, Leaflet.draw, Turf, and leaflet-path-drag) and the
+  fonts are served by the app itself from `node_modules` under `/vendor`, and the
+  remaining external hosts (map tiles, the campus logo) are answered locally during
+  tests, so the suite needs no internet access and `npm ci` does not download a browser — only
   `npx playwright install chromium` does, and only needs to run once per machine.
 - Tests run with a single worker, in the order the spec files are listed, since each
   spec file's tests share one freshly seeded database and one `node server.js` instance
