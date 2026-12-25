@@ -231,8 +231,8 @@ test.describe("admin deletes", () => {
         deletes.list.length = 0;
 
         // Walkway edit mode (X) turns on box select; hold the map still so the drag draws a box.
-        // The box crosses both walkways, each of which ends inside it, since box select only
-        // picks lines that cross its edge and judges each piece by its last point.
+        // The box crosses both walkways, with most of each one's length inside it, since box
+        // select keeps a walkway when at least half its length lies inside the box.
         await page.keyboard.press("x");
         await page.evaluate(() => window.__crMap.dragging.disable());
         const from = await pixelForLatLng(page, [CX - 0.0001, CY - 0.00005]);
@@ -263,7 +263,7 @@ test.describe("admin deletes", () => {
             async (d) => { messages.push(d.message()); await d.dismiss(); }
         ]);
 
-        // Each walkway ends inside the box, since box select judges each piece by its last point.
+        // Most of each walkway's length lies inside the box, so box select keeps both.
         const wa = await postWalkway(context, "Menu Box A", [[CX - 0.00013, CY + 0.00002], [CX - 0.00003, CY + 0.00002]]);
         const wb = await postWalkway(context, "Menu Box B", [[CX + 0.00023, CY - 0.00002], [CX + 0.00013, CY - 0.00002]]);
         await gotoAdmin(page, server.baseURL);
@@ -292,6 +292,80 @@ test.describe("admin deletes", () => {
         expect(deletes.list).toHaveLength(0);
         expect(await layerExistsById(page, wa.properties._id)).toBe(true);
         expect(await layerExistsById(page, wb.properties._id)).toBe(true);
+
+        await context.close();
+    });
+
+    test("box select picks walkways that lie entirely inside the box", async ({ browser }) => {
+        const { context, page } = await newAdminPage(browser);
+
+        const messages = [];
+        queueDialogs(page, [async (d) => { messages.push(d.message()); await d.dismiss(); }]);
+
+        // Neither walkway crosses the box's edge.
+        const y = CY - 0.00015;
+        const wa = await postWalkway(context, "Inside A", [[CX - 0.00005, y + 0.00002], [CX + 0.00005, y + 0.00002]]);
+        const wb = await postWalkway(context, "Inside B", [[CX + 0.00008, y - 0.00002], [CX + 0.00015, y - 0.00002]]);
+        await gotoAdmin(page, server.baseURL);
+        await page.waitForTimeout(1200);
+
+        const deletes = trackRequests(page, (r) => r.method() === "DELETE" && r.url().includes("/api/walkways"));
+
+        await page.keyboard.press("x");
+        await page.evaluate(() => window.__crMap.dragging.disable());
+        const from = await pixelForLatLng(page, [CX - 0.0001, y - 0.00005]);
+        const to = await pixelForLatLng(page, [CX + 0.0002, y + 0.00005]);
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(to.x, to.y, { steps: 8 });
+        await page.mouse.up();
+        await settle(page, 300);
+
+        await page.keyboard.press("Delete");
+        await settle(page, 400);
+        expect(messages[0]).toBe("Delete 2 walkway segments? This cannot be undone.");
+        expect(deletes.list).toHaveLength(0);
+        expect(await layerExistsById(page, wa.properties._id)).toBe(true);
+        expect(await layerExistsById(page, wb.properties._id)).toBe(true);
+
+        await context.close();
+    });
+
+    test("box select judges how much of a walkway is inside the box whichever way it was drawn", async ({ browser }) => {
+        const { context, page } = await newAdminPage(browser);
+
+        const messages = [];
+        queueDialogs(page, [async (d) => { messages.push(d.message()); await d.accept(); }]);
+
+        // Each walkway crosses the box's east edge. The two parallel ones are 80% inside and
+        // drawn in opposite directions; the third is 20% inside and drawn from outside in.
+        const x = CX + 0.0003;
+        const y = CY - 0.00015;
+        const east = await postWalkway(context, "Mostly In East", [[x + 0.0002, y + 0.00002], [x + 0.000325, y + 0.00002]]);
+        const west = await postWalkway(context, "Mostly In West", [[x + 0.000325, y - 0.00002], [x + 0.0002, y - 0.00002]]);
+        const out = await postWalkway(context, "Mostly Out", [[x + 0.0004, y], [x + 0.000275, y]]);
+        await gotoAdmin(page, server.baseURL);
+        await page.waitForTimeout(1200);
+
+        const deletes = trackRequests(page, (r) => r.method() === "DELETE" && r.url().includes("/api/walkways"));
+
+        await page.keyboard.press("x");
+        await page.evaluate(() => window.__crMap.dragging.disable());
+        const from = await pixelForLatLng(page, [x, y - 0.00005]);
+        const to = await pixelForLatLng(page, [x + 0.0003, y + 0.00005]);
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(to.x, to.y, { steps: 8 });
+        await page.mouse.up();
+        await settle(page, 300);
+
+        await page.keyboard.press("Delete");
+        await settle(page, 400);
+        expect(messages[0]).toBe("Delete 2 walkway segments? This cannot be undone.");
+        expect(deletes.list).toHaveLength(2);
+        expect(deletes.list.some((d) => d.url.endsWith("/" + east.properties._id))).toBe(true);
+        expect(deletes.list.some((d) => d.url.endsWith("/" + west.properties._id))).toBe(true);
+        expect(deletes.list.some((d) => d.url.endsWith("/" + out.properties._id))).toBe(false);
 
         await context.close();
     });
