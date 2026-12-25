@@ -1753,5 +1753,10 @@ function notifyUser(message) {
     window.CR.initBugReport = initBugReport;
     window.CR.initBugLog = initBugLog;
     window.CR.escapeHtml = escapeHtml;
+    window.CR.buildWalkwayGraph = buildWalkwayGraph;
+    window.CR.snapToWalkways = snapToWalkways;
+    window.CR.insertPointIntoGraph = insertPointIntoGraph;
+    window.CR.cloneGraph = cloneGraph;
+    window.CR.dijkstraShortestPath = dijkstraShortestPath;
 
 })();
