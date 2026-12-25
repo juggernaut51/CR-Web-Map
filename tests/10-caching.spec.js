@@ -1,3 +1,4 @@
+const net = require("net");
 const { test, expect, chromium } = require("@playwright/test");
 const { resetTestDatabase } = require("./helpers/db");
 const { startServer } = require("./helpers/server");
@@ -36,6 +37,21 @@ function loggedRequestsSince(from) {
     return lines;
 }
 
+/**
+ * Returns a local port that nothing is listening on.
+ * @returns {Promise<number>}
+ */
+function unusedPort() {
+    return new Promise((resolve, reject) => {
+        const probe = net.createServer();
+        probe.once("error", reject);
+        probe.listen(0, "127.0.0.1", () => {
+            const { port } = probe.address();
+            probe.close(() => resolve(port));
+        });
+    });
+}
+
 test.describe("caching of site files", () => {
     test("every /vendor URL on / and /admin carries the same ?v= as /static", async ({ context }) => {
         await loginAsAdmin(context, server.baseURL, server.adminPassword);
@@ -64,10 +80,11 @@ test.describe("caching of site files", () => {
     });
 
     test("a second visit to / fetches no versioned file and revalidates the campus data", async () => {
-        // A browser of its own with the outside map hosts unresolvable, because routing
-        // requests through Playwright would turn the browser's cache off.
+        // A browser of its own, because routing requests through Playwright would turn
+        // the browser's cache off. Its proxy is a local port nothing listens on, so
+        // requests to the outside map hosts fail at once, while the app stays direct.
         const browser = await chromium.launch({
-            args: ["--host-resolver-rules=MAP *.tile.openstreetmap.org ~NOTFOUND, MAP server.arcgisonline.com ~NOTFOUND, MAP www.redwoods.edu ~NOTFOUND"]
+            proxy: { server: `http://127.0.0.1:${await unusedPort()}`, bypass: "127.0.0.1,localhost" }
         });
         try {
             const page = await browser.newPage();
