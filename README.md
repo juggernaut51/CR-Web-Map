@@ -9,6 +9,7 @@ admin editor for buildings, rooms, entrances, stairwells, parking lots and walkw
   bug-report form.
 - **Admin editor** (`/admin`, password-protected) — draw and edit campus features and
   the walkway network, with bulk select/delete, polygon erase, and a GeoJSON export.
+  Step-by-step instructions are in the [admin editor guide](docs/admin-guide.md).
 
 The server is Express + PostgreSQL (`server.js`, `db.js`, `store.js`, `walkwayStore.js`,
 `bugStore.js`). Feature and walkway data is stored in Postgres; `data/features.json` and
