@@ -415,14 +415,15 @@ button, .btn{
     .dot-a { background: #34a853; }
     .dot-b { background: var(--primary-color); }
     .mobile-search-line {
-        height: 14px; width: 1px;
+        height: 8px; width: 1px;
         background: #ddd;
-        margin: 3px 0 3px 12px;
+        margin: 0 0 0 12px;
     }
     .mobile-search-input {
         width: 100%;
+        min-height: 44px;
         border: none; outline: none;
-        font-size: 14px;
+        font-size: 16px; /* under 16px makes iOS Safari zoom in on focus */
         padding: 4px 0;
         background: transparent;
         color: var(--ink);
@@ -443,6 +444,7 @@ button, .btn{
         color: #fff;
         border: none;
         border-radius: 12px;
+        min-height: 44px;
         padding: 12px 18px;
         font-size: 15px;
         font-weight: 700;
@@ -457,12 +459,12 @@ button, .btn{
         color: var(--ink-muted);
         border: 1px solid #ccc;
         border-radius: 12px;
+        min-height: 44px;
         padding: 8px 14px;
         font-size: 13px;
         font-weight: 600;
         cursor: pointer;
         font-family: var(--default-font-family);
-        margin-top: 4px;
     }
     .mobile-clear-btn:active { background: #f0ece9; }
 
@@ -480,6 +482,7 @@ button, .btn{
         border: 1px solid #e6dad6;
     }
     .mbasemap-btn {
+        min-height: 44px;
         padding: 8px 14px;
         border: none;
         background: transparent;
@@ -507,7 +510,7 @@ button, .btn{
 
     /* Base styles for BOTH Bottom Sheets */
     .sidebar, .utility-drawer {
-        position: absolute !important;
+        position: fixed !important; /* absolute let the hidden sheets below the screen scroll the page */
         top: auto !important;
         bottom: 0 !important;
         left: 0 !important;
@@ -553,11 +556,17 @@ button, .btn{
         touch-action: none !important; /* Prevents swipe cancellation */
     }
 
+    .sidebar header h3 { margin: 0; }
+
     .sidebar main {
         flex: 1 1 auto !important;
         overflow-y: auto !important;
         padding-bottom: 2rem !important;
+        display: flex;
+        flex-direction: column;
     }
+    /* Put the route details first, so they show in the part-raised sheet */
+    .sidebar main > .muted { order: 1; }
 
     .sidebar-fieldgroup {
         padding-bottom: 2rem !important;
@@ -591,6 +600,31 @@ button, .btn{
     #sidebar-pick-fieldset { display: none !important; }
 
     #route-sidebar header { cursor: grab; user-select: none; }
+
+    /* 44px tap targets for the menu toggle and the zoom buttons */
+    .utility-toggle { width: 44px; height: 44px; }
+    .leaflet-control-zoom a {
+        width: 44px !important;
+        height: 44px !important;
+        line-height: 44px !important;
+    }
+    /* Park zoom just under the search card, clear of the directions sheet */
+    .leaflet-bottom.leaflet-right .leaflet-control-zoom {
+        position: fixed;
+        top: 204px;
+        right: 0;
+        margin-bottom: 0 !important;
+    }
+
+    /* The drawer turns white on phones; keep its header readable */
+    .utility-drawer .eyebrow { color: var(--ink-muted); }
+    .utility-drawer .drawer-header h4 { color: var(--ink-strong); }
+    .utility-drawer .drawer-header .ghost {
+        min-height: 44px;
+        color: var(--ink);
+        border-color: #ccc;
+    }
+    .modal .btn.fullwidth { min-height: 44px; }
 }
 
 /* ===== Welcome / Onboarding Modal ===== */

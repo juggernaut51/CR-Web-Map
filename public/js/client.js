@@ -1146,6 +1146,22 @@
                 dashArray: "8,5"
             }).addTo(mapInst);
 
+            const routeSheet = document.getElementById("route-sidebar");
+            const searchCard = document.getElementById("mobile-search-overlay");
+            if (window.matchMedia("(max-width: 768px)").matches && routeSheet && searchCard &&
+                window.CR && typeof window.CR.sheetSnapTo === "function") {
+                // Phones: raise the directions sheet only part way and fit the route into
+                // the strip of map left between the search card and the sheet.
+                const sheetShown = Math.min(routeSheet.offsetHeight, Math.round(window.innerHeight * 0.4));
+                const top = searchCard.getBoundingClientRect().bottom - mapInst.getContainer().getBoundingClientRect().top;
+                mapInst.fitBounds(routeLine.getBounds(), {
+                    paddingTopLeft: [24, top + 16],
+                    paddingBottomRight: [68, sheetShown + 16]
+                });
+                window.CR.sheetSnapTo(100 - (sheetShown / routeSheet.offsetHeight) * 100);
+                return;
+            }
+
             mapInst.fitBounds(routeLine.getBounds(), { padding: [50, 50] });
 
             if (window.innerWidth <= 900) {
