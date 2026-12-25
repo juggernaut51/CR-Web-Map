@@ -1100,12 +1100,14 @@
             try {
                 const line = feature;
                 const clipped = turf.lineSplit(line, rectPoly);
+                const pieces = clipped.features.length ? clipped.features : [line];
                 let inside = 0;
-                for (let i = 0; i < clipped.features.length; i++) {
-                    const seg = clipped.features[i];
-                    const mid = seg.geometry.coordinates[Math.floor(seg.geometry.coordinates.length / 2)];
-                    if (turf.booleanPointInPolygon(turf.point(mid), rectPoly)) {
-                        inside += turf.length(seg, { units: "meters" });
+                for (let i = 0; i < pieces.length; i++) {
+                    const seg = pieces[i];
+                    const segLength = turf.length(seg, { units: "meters" });
+                    const mid = turf.along(seg, segLength / 2, { units: "meters" });
+                    if (turf.booleanPointInPolygon(mid, rectPoly)) {
+                        inside += segLength;
                     }
                 }
                 const total = turf.length(line, { units: "meters" }) || 0.000001;
